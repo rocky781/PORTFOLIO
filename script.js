@@ -5,13 +5,23 @@ const typedEl = document.getElementById('typed-text');
 
 function type() {
   const current = roles[roleIndex];
-  typedEl.textContent = isDeleting
-    ? current.substring(0, charIndex--)
-    : current.substring(0, charIndex++);
+  if (isDeleting) {
+    typedEl.textContent = current.substring(0, charIndex - 1);
+    charIndex--;
+  } else {
+    typedEl.textContent = current.substring(0, charIndex + 1);
+    charIndex++;
+  }
 
   let speed = isDeleting ? 60 : 100;
-  if (!isDeleting && charIndex === current.length + 1) { speed = 1500; isDeleting = true; }
-  else if (isDeleting && charIndex === 0) { isDeleting = false; roleIndex = (roleIndex + 1) % roles.length; speed = 400; }
+  if (!isDeleting && charIndex === current.length) {
+    speed = 1500;
+    isDeleting = true;
+  } else if (isDeleting && charIndex === 0) {
+    isDeleting = false;
+    roleIndex = (roleIndex + 1) % roles.length;
+    speed = 400;
+  }
   setTimeout(type, speed);
 }
 type();
@@ -47,20 +57,31 @@ document.querySelectorAll('.nav-links a').forEach(a => {
   a.addEventListener('click', () => document.querySelector('.nav-links').classList.remove('open'));
 });
 
-// ===== SCROLL REVEAL (Intersection Observer) =====
+// ===== SCROLL REVEAL (Intersection Observer) - animates every time element enters viewport =====
 const observer = new IntersectionObserver((entries) => {
   entries.forEach(entry => {
     if (entry.isIntersecting) {
       entry.target.classList.add('visible');
       // Animate progress bars
       entry.target.querySelectorAll('.progress').forEach(bar => {
-        bar.style.width = bar.style.width; // trigger reflow
+        const targetWidth = bar.dataset.width;
+        if (targetWidth) {
+          bar.style.width = targetWidth;
+        }
+      });
+    } else {
+      // Remove visible class when element leaves viewport to re-trigger animation
+      entry.target.classList.remove('visible');
+      // Reset progress bars
+      entry.target.querySelectorAll('.progress').forEach(bar => {
+        bar.style.width = '0';
       });
     }
   });
-}, { threshold: 0.1 });
+}, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
 
-document.querySelectorAll('.section, .skill-card, .project-card, .stat-card').forEach(el => {
+// Observe cards and sections (but not hero which is already visible)
+document.querySelectorAll('.skill-card, .project-card, .stat-card, .about-text, .info-grid, .about-stats, .contact-item, .contact-form').forEach(el => {
   el.style.opacity = '0';
   el.style.transform = 'translateY(30px)';
   el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
@@ -73,10 +94,36 @@ style.textContent = '.visible { opacity: 1 !important; transform: translateY(0) 
 document.head.appendChild(style);
 
 // ===== CONTACT FORM =====
-document.getElementById('contactForm').addEventListener('submit', function(e) {
+document.getElementById('contactForm').addEventListener('submit', async function(e) {
   e.preventDefault();
   const msg = document.getElementById('formMsg');
-  msg.textContent = '✅ Message sent! I\'ll get back to you soon.';
-  this.reset();
-  setTimeout(() => msg.textContent = '', 4000);
+  const btn = this.querySelector('button[type="submit"]');
+  const originalBtnText = btn.innerHTML;
+  
+  btn.disabled = true;
+  btn.innerHTML = 'Sending... <i class="fas fa-spinner fa-spin"></i>';
+  
+  try {
+    const formData = new FormData(this);
+    const response = await fetch(this.action, {
+      method: 'POST',
+      body: formData,
+      headers: { 'Accept': 'application/json' }
+    });
+    
+    if (response.ok) {
+      msg.textContent = '✅ Message sent! I\'ll get back to you soon.';
+      msg.style.color = '#4caf50';
+      this.reset();
+    } else {
+      throw new Error('Form submission failed');
+    }
+  } catch (error) {
+    msg.textContent = '❌ Failed to send. Please try again or email directly.';
+    msg.style.color = '#f44336';
+  }
+  
+  btn.disabled = false;
+  btn.innerHTML = originalBtnText;
+  setTimeout(() => msg.textContent = '', 5000);
 });
